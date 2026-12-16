@@ -8,6 +8,7 @@
 #  2. 从 VS Code 导出插件列表到 extensions.txt
 #  3. 将 extensions.txt 中的插件安装到 RSCode
 #  4. 一键全量初始化
+#  5. 从 RSCode 已安装插件导出插件列表
 #
 #  说明：
 #  - 配置文件使用符号链接同步
@@ -29,6 +30,8 @@ EXTENSIONS_FILE="$DOTFILES_DIR/extensions.txt"
 
 BACKUP_ROOT="$DOTFILES_DIR/backups"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+
+RSCODE_CMD=""
 
 # =========================
 # 工具函数
@@ -81,19 +84,38 @@ setup_paths() {
   case "$OS_TYPE" in
     macos)
       CODE_USER_DIR="$HOME/Library/Application Support/Code/User"
-      RSCODE_USER_DIR="$HOME/Library/Application Support/rscode/User"
+      # RSCode 实际使用 ~/.rscode；旧版本可能用 Application Support
+      if [[ -d "$HOME/.rscode" ]]; then
+        RSCODE_USER_DIR="$HOME/.rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/.rscode/extensions"
+      else
+        RSCODE_USER_DIR="$HOME/Library/Application Support/rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/Library/Application Support/rscode/extensions"
+      fi
       ;;
     linux)
       CODE_USER_DIR="$HOME/.config/Code/User"
-      RSCODE_USER_DIR="$HOME/.config/rscode/User"
+      if [[ -d "$HOME/.rscode" ]]; then
+        RSCODE_USER_DIR="$HOME/.rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/.rscode/extensions"
+      else
+        RSCODE_USER_DIR="$HOME/.config/rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/.config/rscode/extensions"
+      fi
       ;;
     windows)
       if [[ -n "${APPDATA:-}" ]]; then
         CODE_USER_DIR="$APPDATA/Code/User"
         RSCODE_USER_DIR="$APPDATA/rscode/User"
+        RSCODE_EXTENSIONS_DIR="$APPDATA/rscode/extensions"
       else
         CODE_USER_DIR="$HOME/AppData/Roaming/Code/User"
         RSCODE_USER_DIR="$HOME/AppData/Roaming/rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/AppData/Roaming/rscode/extensions"
+      fi
+      if [[ -d "$HOME/.rscode" ]]; then
+        RSCODE_USER_DIR="$HOME/.rscode/User"
+        RSCODE_EXTENSIONS_DIR="$HOME/.rscode/extensions"
       fi
       ;;
     *)
@@ -101,6 +123,19 @@ setup_paths() {
       exit 1
       ;;
   esac
+}
+
+detect_rscode_command() {
+  if command_exists rscode; then
+    RSCODE_CMD="rscode"
+  elif [[ -x "/Applications/RSCode.app/Contents/MacOS/rscode" ]]; then
+    RSCODE_CMD="/Applications/RSCode.app/Contents/MacOS/rscode"
+  elif [[ -x "$HOME/.local/bin/rscode" ]]; then
+    RSCODE_CMD="$HOME/.local/bin/rscode"
+  else
+    RSCODE_CMD=""
+    return 1
+  fi
 }
 
 # =========================
@@ -243,13 +278,81 @@ export_extensions() {
 }
 
 # =========================
+# 从 RSCode 导出插件列表
+# =========================
+
+extension_id_from_package() {
+  local package_json="$1"
+
+  if command_exists jq; then
+    jq -r 'select(.publisher and .name) | "\(.publisher).\(.name)"' "$package_json" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true
+    return
+  fi
+
+  if command_exists python3; then
+    python3 - "$package_json" <<'PY' 2>/dev/null || true
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+    publisher = data.get("publisher")
+    name = data.get("name")
+    if isinstance(publisher, str) and isinstance(name, str) and publisher and name:
+        print(f"{publisher}.{name}".lower())
+except Exception:
+    pass
+PY
+  fi
+}
+
+export_extensions_from_rscode() {
+  if [[ ! -d "$RSCODE_EXTENSIONS_DIR" ]]; then
+    log_error "未找到 RSCode 插件目录：$RSCODE_EXTENSIONS_DIR"
+    return 1
+  fi
+
+  if ! command_exists jq && ! command_exists python3; then
+    log_error "需要 jq 或 python3 才能解析插件 package.json"
+    return 1
+  fi
+
+  log_info "正在从 RSCode 导出插件列表..."
+
+  mkdir -p "$DOTFILES_DIR"
+  backup_file "$EXTENSIONS_FILE"
+
+  local tmp_file
+  tmp_file="$(mktemp)"
+  local package_json
+  local ext_id
+  local count=0
+
+  for package_json in "$RSCODE_EXTENSIONS_DIR"/*/package.json; do
+    [[ -f "$package_json" ]] || continue
+    ext_id="$(extension_id_from_package "$package_json")"
+    [[ -n "$ext_id" ]] || continue
+    printf '%s\n' "$ext_id" >> "$tmp_file"
+    count=$((count + 1))
+  done
+
+  sort -u "$tmp_file" > "$EXTENSIONS_FILE"
+  rm -f "$tmp_file"
+
+  local exported
+  exported="$(wc -l < "$EXTENSIONS_FILE" | tr -d ' ')"
+  log_success "已导出 $exported 个插件（扫描 $count 个目录）到：$EXTENSIONS_FILE"
+}
+
+# =========================
 # 安装插件到 RSCode
 # =========================
 
 install_extensions_to_rscode() {
-  if ! command_exists rscode; then
-    log_error "未找到 rscode 命令，无法安装插件"
-    log_warn "请确认 RSCode 已安装，并且 rscode 已加入 PATH"
+  if ! detect_rscode_command; then
+    log_error "未找到 RSCode 可执行命令，无法安装插件"
+    log_warn "请把 rscode 加入 PATH，或修改脚本中的 detect_rscode_command()"
     return 1
   fi
 
@@ -282,7 +385,7 @@ install_extensions_to_rscode() {
 
     log_info "安装插件：$ext"
 
-    if rscode --install-extension "$ext"; then
+    if "$RSCODE_CMD" --install-extension "$ext"; then
       success=$((success + 1))
     else
       failed=$((failed + 1))
@@ -356,12 +459,17 @@ show_menu() {
   echo "RSCode 用户配置目录："
   echo "  $RSCODE_USER_DIR"
   echo
+  echo "RSCode 插件目录："
+  echo "  $RSCODE_EXTENSIONS_DIR"
+  echo
   echo "-----------------------------------------"
   echo "1) 同步配置文件"
   echo "2) 从 VS Code 导出插件列表"
   echo "3) 将插件列表同步安装到 RSCode"
   echo "4) 一键全量初始化"
+  echo "5) 从 RSCode 导出插件列表"
   echo "0) 退出"
+
   echo "-----------------------------------------"
   echo
 }
@@ -373,7 +481,7 @@ main() {
   while true; do
     show_menu
 
-    read -r -p "请选择操作 [0-4]：" choice
+    read -r -p "请选择操作 [0-5]：" choice
 
     case "$choice" in
       1)
@@ -388,12 +496,15 @@ main() {
       4)
         full_init
         ;;
+      5)
+        export_extensions_from_rscode || true
+        ;;
       0)
         log_info "已退出"
         exit 0
         ;;
       *)
-        log_error "无效选择，请输入 0-4"
+        log_error "无效选择，请输入 0-5"
         ;;
     esac
 

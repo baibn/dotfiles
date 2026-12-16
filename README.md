@@ -77,6 +77,7 @@ chmod +x setup.sh
 2) 从 VS Code 导出插件列表
 3) 将插件列表同步安装到 RSCode
 4) 一键全量初始化
+5) 从 RSCode 导出插件列表
 0) 退出
 ```
 
@@ -144,7 +145,15 @@ VS Code 用户配置目录：
 ~/Library/Application Support/Code/User
 ```
 
-RSCode 用户配置目录通常为：
+RSCode 用户配置目录（本机实测）：
+
+```bash
+~/.rscode/User
+```
+
+插件目录：`~/.rscode/extensions`。
+
+`setup.sh` 优先检测 `~/.rscode`；不存在时回退到：
 
 ```bash
 ~/Library/Application Support/rscode/User
@@ -332,6 +341,39 @@ git push
 
 ---
 
+### 从 RSCode 导出插件列表
+
+RSCode 自带的 CLI **不支持** `--list-extensions`（命令返回空输出）。脚本改为扫描
+`~/.rscode/extensions/*/package.json`，读取 `publisher` + `name`，输出与 VS Code
+相同的 `publisher.name` 格式（统一小写）。
+
+运行：
+
+```bash
+./setup.sh
+```
+
+选择：
+
+```text
+5) 从 RSCode 导出插件列表
+```
+
+导出后会覆盖 `extensions.txt`，原文件先备份到 `backups/`。需要 `jq` 或
+`python3` 之一来解析 `package.json`。
+
+导出后提交：
+
+```bash
+cd ~/dotfiles
+
+git add extensions.txt
+git commit -m "update extension list from rscode"
+git push
+```
+
+---
+
 ### 将插件安装到 RSCode
 
 运行：
@@ -415,14 +457,14 @@ Install from VSIX
 
 ```bash
 ls -l "$HOME/Library/Application Support/Code/User/settings.json"
-ls -l "$HOME/Library/Application Support/rscode/User/settings.json"
+ls -l "$HOME/.rscode/User/settings.json"
 ```
 
 快捷键也可以检查：
 
 ```bash
 ls -l "$HOME/Library/Application Support/Code/User/keybindings.json"
-ls -l "$HOME/Library/Application Support/rscode/User/keybindings.json"
+ls -l "$HOME/.rscode/User/keybindings.json"
 ```
 
 ### Linux 检查命令
@@ -476,7 +518,7 @@ cd ~/dotfiles
 检查方法：
 
 ```bash
-ls -l "$HOME/Library/Application Support/rscode/User/settings.json"
+ls -l "$HOME/.rscode/User/settings.json"
 ```
 
 或 Linux：
@@ -592,10 +634,14 @@ export PATH="/path/to/rscode/bin:$PATH"
 source ~/.zshrc
 ```
 
-如果 RSCode 的可执行命令不是 `rscode`（例如实际是 `rust-code` 或完整路径
-`/Applications/RSCode.app/Contents/MacOS/rscode`），需要把 `setup.sh` 中
-`install_extensions_to_rscode()` 里的 `rscode --install-extension` 改成实际命令。
-脚本通过 `command_exists` 检查该命令名，两处要一致。
+`setup.sh` 的 `detect_rscode_command()` 会自动按顺序查找：
+
+1. PATH 中的 `rscode`
+2. `/Applications/RSCode.app/Contents/MacOS/rscode`
+3. `~/.local/bin/rscode`
+
+如果以上都不是（例如实际叫 `rust-code`），只需修改 `detect_rscode_command()` 中的
+候选路径；安装逻辑统一使用 `$RSCODE_CMD`。
 
 ---
 
@@ -823,6 +869,8 @@ git add extensions.txt
 git commit -m "update extension list"
 git push
 ```
+
+若本机没有原版 VS Code，改用 `./setup.sh` → `5) 从 RSCode 导出插件列表`。
 
 ### 新机器恢复环境
 
