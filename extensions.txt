@@ -1,10 +1,36 @@
-# 每行一个插件 ID，脚本会跳过空行和 # 开头的注释行
-# 用 `./setup.sh` → 2) 从 VS Code 导出插件列表 覆盖本文件
-#
-# 常用示例（按需取消注释）：
-# golang.go
-# ms-python.python
-# ms-python.black-formatter
-# redhat.vscode-yaml
-# humao.rest-client
-# eamodio.gitlens
+1yib.rust-bundle
+alefragnani.project-manager
+anthropic.claude-code
+bierner.markdown-preview-github-styles
+davidanson.vscode-markdownlint
+dbaeumer.vscode-eslint
+dustypomerleau.rust-syntax
+ecmel.vscode-html-css
+editorconfig.editorconfig
+esbenp.prettier-vscode
+fallenmax.mithril-emmet
+formulahendry.auto-close-tag
+golang.go
+htmlhint.vscode-htmlhint
+humao.rest-client
+mrcrowl.easy-less
+ms-playwright.playwright
+ms-python.debugpy
+ms-python.isort
+ms-python.python
+ms-python.vscode-pylance
+ms-python.vscode-python-envs
+ms-vscode.makefile-tools
+nicholashsiang.vscode-vue2-snippets
+openai.chatgpt
+openai.codex-audio
+ritwickdey.liveserver
+rust-lang.rust-analyzer
+shd101wyy.markdown-preview-enhanced
+sidthesloth.html5-boilerplate
+tamasfe.even-better-toml
+vitest.explorer
+vue.volar
+wejectchan.vue3-snippets-for-vscode
+yzhang.markdown-all-in-one
+zhwu95.riscv
