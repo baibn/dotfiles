@@ -1,0 +1,22 @@
+[
+  // 保存所有文件：Ctrl+Alt+S
+  {
+    "key": "ctrl+alt+s",
+    "command": "workbench.action.files.saveAll"
+  },
+  // 格式化当前文件：Ctrl+Alt+Shift+F
+  {
+    "key": "ctrl+alt+shift+f",
+    "command": "editor.action.formatDocument"
+  },
+  // 显示/隐藏终端：Ctrl+Alt+`
+  {
+    "key": "ctrl+alt+`",
+    "command": "workbench.action.terminal.toggleTerminal"
+  },
+  // 在资源管理器中显示当前文件：Ctrl+Alt+R
+  {
+    "key": "ctrl+alt+r",
+    "command": "revealFileInOS"
+  }
+]

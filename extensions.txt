@@ -1,0 +1,10 @@
+# 每行一个插件 ID，脚本会跳过空行和 # 开头的注释行
+# 用 `./setup.sh` → 2) 从 VS Code 导出插件列表 覆盖本文件
+#
+# 常用示例（按需取消注释）：
+# golang.go
+# ms-python.python
+# ms-python.black-formatter
+# redhat.vscode-yaml
+# humao.rest-client
+# eamodio.gitlens

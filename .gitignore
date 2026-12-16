@@ -1,0 +1,19 @@
+# 备份文件（含 setup.sh 自动生成的备份）
+backups/
+*.bak
+*.backup
+*.bak_
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时文件
+*.tmp
+*.swp
+*.swo
+
+# 敏感配置，按需要启用
+vscode/settings-local.json
+secrets/
